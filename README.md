@@ -6,7 +6,7 @@ Three AI agents on WorkBuddy that take a single prompt and close a micro-busines
 >
 > **What it does:** A user types "Close out September." Three AI agents work in sequence — Secretary plans, Logistics extracts ~36 documents (invoices, receipts, orders), Financial validates arithmetic/SST/duplicates and builds a reconciled ledger, then Secretary turns exceptions into tasks, chase emails, and a final report.
 >
-> **Status:** End-to-end pipeline working. CLI (`run_pipeline.py`) and web app (`app.py` + 3D office) both functional. 36 test documents → 63 ledger rows, 57 exceptions (8 critical) → 20 tasks + 2 patterns across the document set (20 invoices with no payment terms, 17 with no matching PO on file), 2 draft chase emails. Secretary plan and report written by Gemini Flash Lite; Gmail integration for email attachments.
+> **Status:** End-to-end pipeline working. CLI (`run_pipeline.py`) and web app (`app.py` + 3D office) both functional. 36 test documents → 63 ledger rows, 77 exceptions (8 critical) → 20 tasks + 3 patterns across the document set (20 invoices with no payment terms, 17 with no matching PO on file, 20 with no LHDN e-invoice UUID), 2 draft chase emails. Secretary plan and report written by Gemini Flash Lite; Gmail integration for email attachments.
 >
 > **Numbers:** a **payables close**: all 36 documents are purchases, so RM 0 in / RM 13,171.40 out (incl. SST) / net −RM 13,171.40. **RM 1,315.00 at risk**: duplicate INV-2026-020 (RM 1,111.00) plus totals that don't add up on PO-2026-A05 (RM 189.00) and INV-2026-016 (RM 15.00). 18 exception types defined across 10 validation steps.
 >

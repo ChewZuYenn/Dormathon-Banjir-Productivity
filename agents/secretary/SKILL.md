@@ -25,8 +25,7 @@ Load this skill when the user mentions any of the following:
 **Tier 1 features:**
 - vendor database, vendor master, vendor list, new vendor
 - audit log, audit trail, traceability
-- export csv, export json, export markdown, export journal
-- double-entry journal, accounting export
+- export csv, export json, export markdown
 - reply tracker, chase email reply, vendor reply
 - payment confirmed, disputed invoice
 - scheduler, scheduled run, monthly run, weekly run
@@ -181,7 +180,7 @@ from src.exporter import Exporter
 
 exporter = Exporter()
 exporter.export_all(result, output_dir="output", base_name="sept_report")
-# Produces: report.csv, report.json, report.md, report_journal.csv
+# Produces: report.csv, report.json, report.md
 ```
 
 ### Reply Tracking
@@ -467,9 +466,8 @@ Exports pipeline results in multiple formats:
 | CSV | Multi-section: cash flow, category breakdown, task list, chase emails |
 | JSON | Full PipelineResult as JSON |
 | Markdown | Formatted report with tables |
-| Journal | Double-entry accounting: Date, Account Code, Account Name, Debit (MYR), Credit (MYR), Description, Reference |
 
-`export_all()` produces all four formats at once.
+`export_all()` produces all three formats at once. Accounting entries come from the AutoCount CSV export in the web app; AutoCount posts the double entries.
 
 ### Reply Tracker (`src/reply_tracker.py`)
 

@@ -6,7 +6,7 @@
 - Mismatch → raise `arithmetic_mismatch` exception
 
 ## SST Rate Check
-- Valid SST rates in Malaysia: 0% (exempt), 6%, 8%
+- Valid SST rates in Malaysia: 0% (exempt); sales tax 5%, 10%; service tax 6%, 8%
 - If tax_amount / taxable_amount is not one of these → raise `tax_rate_anomaly`
 - If SST is listed as inclusive, back-calculate and verify
 

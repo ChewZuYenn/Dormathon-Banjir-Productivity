@@ -43,7 +43,7 @@
 **INV-2026-040 — Pulau Ketel Sdn Bhd — RM 45.70**
 - Flags: `wrong_total`, `invalid_sst_rate`
 - Subtotal: RM 400.00, Total tax: RM 40.00, Grand total (as printed): RM 45.70
-- SST rate on the document: 10% (invalid — valid rates are 0%, 6%, 8%)
+- SST rate on the document: 10% (valid: sales tax; valid rates are 0%, 5%, 6%, 8%, 10%)
 - **Your job**: Confirm the arithmetic error (400 + 40 = 440, not 45.70). Flag the invalid SST rate. This is a deliberately bad test document.
 
 ### 2. Missing PO References (6 invoices, 5 escalated)
@@ -79,7 +79,7 @@ For every invoice and order:
 4. Tolerance: ±RM 1 up to RM 1,000; ±RM 5 above RM 1,000
 
 ### SST Rate Validation
-- Valid rates: **0%, 6%, 8%**
+- Valid rates: **0%, 5%, 6%, 8%, 10%** (sales tax 5/10, service tax 6/8)
 - If `tax_rate` is anything else → flag `invalid_sst_rate`
 - Verify `tax_amount` = `unit_price * quantity * tax_rate / 100` per line item
 

@@ -13,6 +13,14 @@
       "type": "string",
       "description": "Vendor or payee name"
     },
+    "vendor_tin": {
+      "type": ["string", "null"],
+      "description": "Supplier's LHDN Tax Identification Number (TIN) as printed. Null if not printed."
+    },
+    "einvoice_uuid": {
+      "type": ["string", "null"],
+      "description": "LHDN MyInvois e-invoice UUID as printed (usually near the QR code). Null if not printed — never guessed."
+    },
     "receipt_number": {
       "type": ["string", "null"],
       "description": "Receipt number if present"
@@ -71,8 +79,9 @@
     },
     "currency": {
       "type": "string",
-      "enum": ["MYR", "RM"],
-      "default": "MYR"
+      "pattern": "^[A-Z]{3}$|^RM$",
+      "default": "MYR",
+      "description": "ISO currency code as printed (MYR, USD, SGD...). RM is read as MYR."
     },
     "source_ref": {
       "type": "string",

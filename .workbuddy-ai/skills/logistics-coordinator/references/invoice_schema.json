@@ -16,8 +16,20 @@
     },
     "vendor_sst_id": {
       "type": "string",
-      "description": "SST registration number if present",
-      "pattern": "^\\w{2}-\\d{8}-\\d{4}$|^$"
+      "description": "SST registration number if present, e.g. W10-1808-31000001",
+      "pattern": "^[A-Z]\\d{2}-\\d{4}-\\d{8}$|^$"
+    },
+    "vendor_tin": {
+      "type": ["string", "null"],
+      "description": "Supplier's LHDN Tax Identification Number (TIN) as printed, e.g. C20880050010. Null if not printed."
+    },
+    "vendor_brn": {
+      "type": ["string", "null"],
+      "description": "Supplier's SSM business registration number as printed, e.g. 202001012345. Null if not printed."
+    },
+    "einvoice_uuid": {
+      "type": ["string", "null"],
+      "description": "LHDN MyInvois e-invoice UUID as printed (usually near the QR code). Null if not printed — never guessed."
     },
     "invoice_number": {
       "type": "string",
@@ -81,8 +93,9 @@
     },
     "currency": {
       "type": "string",
-      "enum": ["MYR", "RM"],
-      "default": "MYR"
+      "pattern": "^[A-Z]{3}$|^RM$",
+      "default": "MYR",
+      "description": "ISO currency code as printed (MYR, USD, SGD...). RM is read as MYR."
     },
     "source_ref": {
       "type": "string",

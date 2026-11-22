@@ -277,6 +277,7 @@ def build_chase_emails(targets: list[dict], llm_emails: list) -> list[dict]:
 SYSTEMIC_TYPES = {
     "no_due_date": "{n} invoices carry no payment terms (no due date), so overdue status can't be checked",
     "missing_po_match": "{n} invoices have no matching purchase order among the documents on file",
+    "no_einvoice_uuid": "{n} supplier invoices show no LHDN e-invoice UUID; request validated e-invoices from suppliers that must issue them",
 }
 SYSTEMIC_MIN_DOCS = 5
 
@@ -303,6 +304,8 @@ SHORT_LABELS = {
     "missing_po_match": "no matching PO on file",
     "no_due_date": "no due date",
     "handwritten_low_ocr": "handwritten, hard to read",
+    "foreign_currency": "foreign currency, needs self-billed e-invoice",
+    "no_einvoice_uuid": "no LHDN e-invoice UUID",
 }
 
 
@@ -618,11 +621,16 @@ class PipelineOrchestrator:
                 "unreadable_field, handwritten, blurry_image, no_po_reference, possible_duplicate.\n"
                 "5. Record the SST rate and amount as printed; do not correct them.\n"
                 "6. Numbers are JSON numbers (tax_rate 10, not '10%'; 1200.0, not 'RM 1,200'). Dates are YYYY-MM-DD.\n"
+                "6a. currency is the ISO code printed (MYR for RM, USD, SGD...).\n"
+                "6b. Malaysian IDs, copied exactly as printed, null if absent: vendor_sst_id (SST no., e.g. "
+                "W10-1808-31000001), vendor_tin (TIN, e.g. C20880050010), vendor_brn (SSM reg. no., e.g. "
+                "202001012345), einvoice_uuid (the LHDN e-invoice UUID printed near the QR code). Never invent one.\n"
                 "7. Return a single JSON object, no explanation.\n\n"
                 "document_type is one of invoice, receipt, order. Use the fields for that type:\n"
-                "- invoice: vendor_name, invoice_number, invoice_date, due_date, po_reference, "
+                "- invoice: vendor_name, vendor_sst_id, vendor_tin, vendor_brn, einvoice_uuid, invoice_number, "
+                "invoice_date, due_date, po_reference, "
                 "line_items [{description, quantity, unit_price}], subtotal, total_tax, tax_rate, grand_total\n"
-                "- receipt: vendor_name, receipt_number, receipt_date, payment_method, "
+                "- receipt: vendor_name, vendor_tin, einvoice_uuid, receipt_number, receipt_date, payment_method, "
                 "line_items [{description, amount}], subtotal, tax_amount, tax_rate, amount, invoice_reference\n"
                 "- order (purchase order): vendor_name, po_number, po_date, buyer_name, delivery_date, "
                 "line_items [{description, quantity, unit_price}], subtotal, total_tax, tax_rate, grand_total\n"

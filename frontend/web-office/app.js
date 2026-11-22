@@ -394,22 +394,33 @@ function table(headers, rows) {
 
 // AutoCount AP invoice import layout: one row per ledger line, document fields repeated on each line.
 // CreditorCode is left blank and AccNo carries our category code: both must be mapped to the codes in the
-// AutoCount company during import. DocType and SourceRef are extra columns for traceability.
+// AutoCount company during import. DocType, SourceRef, SupplierTIN and EInvoiceUUID are extra columns for traceability.
 const AUTOCOUNT_COLUMNS = ["DocNo", "DocDate", "CreditorCode", "CreditorName", "SupplierInvoiceNo", "Description",
-  "AccNo", "DetailDescription", "Qty", "UnitPrice", "Amount", "TaxCode", "TaxAmt", "CurrencyCode", "DocType", "SourceRef"];
+  "AccNo", "DetailDescription", "Qty", "UnitPrice", "Amount", "TaxCode", "TaxAmt", "CurrencyCode", "DocType", "SourceRef",
+  "SupplierTIN", "EInvoiceUUID"];
+// SST rate -> AutoCount tax code. Placeholders: replace with the codes in the customer's AutoCount company, set up as
+// non-claimable (SST paid on purchases is a cost, not a credit). Sales tax is 5/10%, service tax 6/8%.
+// ponytail: one map for every customer; move into per-company settings when there is more than one.
+const AUTOCOUNT_TAX_CODES = { 5: "ST-5", 10: "ST-10", 6: "SV-6", 8: "SV-8" };
+function autoCountTaxCode(r) {
+  if (!r.tax_amount || !r.amount) return "";
+  return AUTOCOUNT_TAX_CODES[Math.round(r.tax_amount / r.amount * 100)] || ""; // other rates: see the tax_rate_anomaly exception
+}
 function csvCell(v) {
   let s = v == null ? "" : String(v);
   if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'" + s; // keep spreadsheet formulas from running
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function autoCountCsv(data) {
-  // The duplicate copy of an invoice is left out, as in the ledger totals, so it isn't booked twice
-  const rows = ((data.financial.ledger || {}).rows || []).filter(r => !(r.flags || []).includes("duplicate"));
+  // Left out, as in the ledger totals: the duplicate copy of an invoice (so it isn't booked twice) and
+  // foreign-currency documents (booked by hand at the exchange rate, see the foreign_currency exception)
+  const rows = ((data.financial.ledger || {}).rows || [])
+    .filter(r => !(r.flags || []).some(f => f === "duplicate" || f === "foreign_currency"));
   const lines = rows.map(r => [r.document_number, r.document_date, "", r.vendor_name, r.document_number,
     (r.document_type === "receipt" ? "Cash purchase " : "Purchase invoice ") + r.document_number,
     r.category, r.description, r.quantity, r.unit_price, Number(r.amount || 0).toFixed(2),
-    r.tax_amount ? "SST" : "", Number(r.tax_amount || 0).toFixed(2), "MYR",
-    r.document_type === "receipt" ? "Cash Purchase" : "AP Invoice", r.source_ref]);
+    autoCountTaxCode(r), Number(r.tax_amount || 0).toFixed(2), "MYR",
+    r.document_type === "receipt" ? "Cash Purchase" : "AP Invoice", r.source_ref, r.vendor_tin, r.einvoice_uuid]);
   return "﻿" + [AUTOCOUNT_COLUMNS, ...lines].map(l => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 function exportAutoCount(data) {

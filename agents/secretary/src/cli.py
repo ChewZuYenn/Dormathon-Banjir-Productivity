@@ -64,12 +64,12 @@ def post_process(args, secretary, result):
         if args.export == "all":
             paths = exporter.export_all(result, args.export_dir, "report")
             print(f"\n{'='*60}")
-            print(f"  EXPORT — 4 files saved to {args.export_dir}/")
+            print(f"  EXPORT — 3 files saved to {args.export_dir}/")
             print(f"{'='*60}")
             for fmt, path in paths.items():
                 print(f"  {fmt:10s}: {path}")
         else:
-            ext_map = {"csv": ".csv", "json": ".json", "markdown": ".md", "journal": "_journal.csv"}
+            ext_map = {"csv": ".csv", "json": ".json", "markdown": ".md"}
             filename = f"report{ext_map.get(args.export, '.txt')}"
             path = Path(args.export_dir) / filename
             if args.export == "csv":
@@ -78,8 +78,6 @@ def post_process(args, secretary, result):
                 exporter.export_json(result, path)
             elif args.export == "markdown":
                 exporter.export_markdown(result, path)
-            elif args.export == "journal":
-                exporter.export_journal(result, path)
             print(f"\n--- Exported to {path} ---")
 
     # Vendor database
@@ -225,8 +223,8 @@ Examples:
         "--export",
         type=str,
         default=None,
-        choices=["csv", "json", "markdown", "journal", "all"],
-        help="Export pipeline result to file (csv, json, markdown, journal, all)",
+        choices=["csv", "json", "markdown", "all"],
+        help="Export pipeline result to file (csv, json, markdown, all)",
     )
     parser.add_argument(
         "--export-dir",

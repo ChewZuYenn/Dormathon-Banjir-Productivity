@@ -48,7 +48,7 @@ You never guess to make a bad document look good. Instead:
 - Completely unparseable → status `error`, flag `unparseable`, output empty record with source_ref only
 
 ## SST Handling
-Malaysian SST (Sales and Services Tax) appears in three rates: 0% (exempt), 6%, 8%.
+Malaysian SST appears as 0% (exempt), sales tax 5% or 10% (goods), or service tax 6% or 8% (services).
 - Record the tax amount and rate as printed
 - If no SST line is present, set tax_amount to 0
 - Do NOT validate whether the SST rate is correct — that is Financial's job

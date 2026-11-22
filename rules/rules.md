@@ -18,8 +18,8 @@ marks the other as `duplicate`. Secretary adds "verify duplicate" to the task li
 - Arithmetic tolerance: ±RM 1.00 on totals up to RM 1,000; ±RM 5.00 above RM 1,000.
 - If the printed grand total does not match (subtotal + total_tax) within tolerance,
   Financial raises an exception with reason `arithmetic_mismatch`.
-- If the SST portion is not 6% or 8% of the taxable amount (the two standard Malaysian
-  SST rates), Financial raises `tax_rate_anomaly`. SST rate can also be 0 (exempt).
+- If the SST portion is not a standard Malaysian rate of the taxable amount — sales tax 5% or 10%
+  (goods), service tax 6% or 8% (services) — Financial raises `tax_rate_anomaly`. SST rate can also be 0 (exempt).
 
 ## 3. Order-vs-Invoice Match
 
@@ -60,7 +60,7 @@ Route a question to the owner (via Secretary → task list) when:
 - Document is handwritten and OCR confidence < 0.6
 - PO reference is missing AND invoice amount > RM 500
 - Duplicate detected but both have similar confidence
-- SST rate is not 0%, 6%, or 8%
+- SST rate is not 0%, 5%, 6%, 8%, 10%
 - No document type could be determined
 
 Secretary converts these into plain-language tasks: "Confirm the total on invoice INV-2026-0941 — the number is blurry."

@@ -1,10 +1,9 @@
-"""Export Module — exports pipeline results to CSV, JSON, Markdown, and journal formats.
+"""Export Module — exports pipeline results to CSV, JSON and Markdown.
 
 Supports multiple output formats for different use cases:
   - CSV: For Excel/accounting software import
   - JSON: For API integration and data interchange
   - Markdown: For human-readable reports
-  - Journal: For double-entry accounting (debit/credit format)
 
 Usage:
     from src.exporter import Exporter
@@ -16,7 +15,6 @@ Usage:
     exporter = Exporter()
     exporter.export_csv(result, "output/september_report.csv")
     exporter.export_markdown(result, "output/september_report.md")
-    exporter.export_journal(result, "output/september_journal.csv")
 """
 
 from __future__ import annotations
@@ -137,68 +135,6 @@ class Exporter:
                     email.related_invoice,
                     email.related_task_id,
                     email.status.value,
-                ])
-
-        return str(path)
-
-    def export_journal(self, result: PipelineResult, path: str | Path) -> str:
-        """Export as a double-entry accounting journal (CSV format).
-
-        Creates journal entries for each document (invoice = expense debit,
-        receipt = cash debit). This format can be imported into accounting
-        software like QuickBooks, Xero, or SQL Ledger.
-
-        Args:
-            result: Pipeline result (uses final_report.categories).
-            path: Output file path.
-
-        Returns:
-            The output file path.
-        """
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-
-        with open(path, "w", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            writer.writerow([
-                "Date", "Account Code", "Account Name",
-                "Debit (MYR)", "Credit (MYR)", "Description", "Reference",
-            ])
-
-            if result.final_report:
-                report = result.final_report
-                journal_date = report.period or "2026-09-30"
-
-                # Cash in entries (receipts → debit cash, credit revenue)
-                writer.writerow([
-                    journal_date, "1000", "Cash on Hand",
-                    f"{report.cash_in:.2f}", "0.00",
-                    f"Cash receipts for {report.period}",
-                    "RECEIPTS",
-                ])
-                writer.writerow([
-                    journal_date, "4000", "Revenue",
-                    "0.00", f"{report.cash_in:.2f}",
-                    f"Revenue recognized for {report.period}",
-                    "RECEIPTS",
-                ])
-
-                # Category expense entries
-                for cat in report.categories:
-                    cat_name = CATEGORY_CODES.get(cat.category, cat.category)
-                    writer.writerow([
-                        journal_date, f"5{cat.category[:3]}0", f"Expense — {cat_name}",
-                        f"{cat.total:.2f}", "0.00",
-                        f"{cat_name} expenses ({cat.count} items)",
-                        cat.category,
-                    ])
-
-                # Cash out (credit cash for payments)
-                writer.writerow([
-                    journal_date, "1000", "Cash on Hand",
-                    "0.00", f"{report.cash_out:.2f}",
-                    f"Cash payments for {report.period}",
-                    "PAYMENTS",
                 ])
 
         return str(path)
@@ -356,5 +292,4 @@ class Exporter:
             "csv": self.export_csv(result, output_dir / f"{base_name}.csv"),
             "json": self.export_json(result, output_dir / f"{base_name}.json"),
             "markdown": self.export_markdown(result, output_dir / f"{base_name}.md"),
-            "journal": self.export_journal(result, output_dir / f"{base_name}_journal.csv"),
         }

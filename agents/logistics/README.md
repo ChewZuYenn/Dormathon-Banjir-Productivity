@@ -156,7 +156,7 @@ Internal metadata (`_validation`, `_pipeline_meta`) is stripped before handover 
 
 ## SST Handling
 
-Malaysian SST rates: 0% (exempt), 6%, 8%.
+Malaysian SST rates: 0% (exempt); sales tax 5%, 10%; service tax 6%, 8%.
 - Tax amount recorded as printed
 - Tax rate recorded if stated
 - Logistics does NOT validate SST correctness — Financial does

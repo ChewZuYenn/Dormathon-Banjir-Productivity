@@ -41,7 +41,10 @@ CATEGORY_KEYWORDS = [
     (["accounting", "legal", "permit", "lesen", "audit", "gua", "professional fee"], "FEES"),
 ]
 
-VALID_SST_RATES = {0, 6, 8}
+# Sales tax (goods) is 5% or 10%; service tax is 6% or 8% (6% for F&B, rental, some others).
+# ponytail: one set for goods and services, so 10% on a service passes; split per line once lines carry a tax code.
+VALID_SST_RATES = {0, 5, 6, 8, 10}
+SST_RATES_TEXT = "0%, 5%, 6%, 8%, 10%"
 SST_RATE_TOLERANCE = 0.5  # ±0.5%
 
 # Same critical fields Logistics escalates on (agents/logistics/src/confidence.py)
@@ -54,16 +57,12 @@ def get_tolerance(amount: float) -> float:
     return 1.00 if amount <= 1000 else 5.00
 
 
-# The generated test documents all print "SST 10%". That comes from the template used to
-# generate the data set, not from the documents' issuers or from the agents, so 10% is
-# accepted instead of raising a tax_rate_anomaly on every document. Tax amounts that
-# don't match the printed rate are still flagged.
-# ponytail: accepts 10% for any input; remove this set when running on real documents.
-TEMPLATE_SST_RATES = {10}
-
-
 def valid_sst(rate: float) -> bool:
-    return any(abs(rate - r) <= SST_RATE_TOLERANCE for r in VALID_SST_RATES | TEMPLATE_SST_RATES)
+    return any(abs(rate - r) <= SST_RATE_TOLERANCE for r in VALID_SST_RATES)
+
+
+def is_foreign(rec) -> bool:
+    return (rec.get("currency") or "MYR").upper() not in ("MYR", "RM")
 
 
 def doc_number(rec) -> str:
@@ -222,6 +221,8 @@ class FinancialEngine:
                 "document_number": doc_number(rec),
                 "document_date": doc_date(rec) or "",
                 "vendor_name": rec.get("vendor_name", ""),
+                "vendor_tin": rec.get("vendor_tin"),
+                "einvoice_uuid": rec.get("einvoice_uuid"),
                 "confidence": min_conf,
                 "reconciled": False,
                 "reconciled_with": None,
@@ -229,6 +230,8 @@ class FinancialEngine:
             }
             if cat == "MISC" and direction == "out":
                 row["flags"].append("uncategorised")
+            if is_foreign(rec):
+                row["flags"].append("foreign_currency")
             self.ledger_rows.append(row)
 
     def _min_confidence(self, rec: dict) -> float:
@@ -330,11 +333,11 @@ class FinancialEngine:
             effective = tax / subtotal * 100
             problems = []
             if printed is not None and not valid_sst(printed):
-                problems.append(f"printed rate {printed:g}% is not a standard Malaysian rate (0%, 6%, 8%)")
+                problems.append(f"printed rate {printed:g}% is not a standard Malaysian rate ({SST_RATES_TEXT})")
             if printed is not None and abs(effective - printed) > SST_RATE_TOLERANCE:
                 problems.append(f"RM {tax:.2f} is {effective:.1f}% of the RM {subtotal:.2f} subtotal, not the printed {printed:g}%")
             elif printed is None and not valid_sst(effective):
-                problems.append(f"RM {tax:.2f} is {effective:.1f}% of the RM {subtotal:.2f} subtotal, not a standard rate (0%, 6%, 8%)")
+                problems.append(f"RM {tax:.2f} is {effective:.1f}% of the RM {subtotal:.2f} subtotal, not a standard rate ({SST_RATES_TEXT})")
             if problems:
                 self._add_exception(
                     type="tax_rate_anomaly",
@@ -361,7 +364,7 @@ class FinancialEngine:
                 desc = li.get("description", "?")
                 self._add_exception(
                     type="tax_rate_anomaly",
-                    reason=f"SST rate on line '{desc}' in {doc_num} is {effective_rate:.1f}%, which is not a standard Malaysian rate (0%, 6%, 8%)",
+                    reason=f"SST rate on line '{desc}' in {doc_num} is {effective_rate:.1f}%, which is not a standard Malaysian rate ({SST_RATES_TEXT})",
                     source_ref=rec.get("source_ref", ""),
                     document_number=doc_num,
                     document_type=rec.get("document_type"),
@@ -633,10 +636,42 @@ class FinancialEngine:
                     suggested_action=f"Identify the source document for ledger row {row['row_id']}."
                 )
 
+    # ── Step 9: E-invoice (LHDN MyInvois) ──
+    def step9_einvoice(self):
+        booked = {r["source_ref"] for r in self.ledger_rows}  # a receipt that pays an invoice isn't booked again
+        for rec in [*self.invoices, *self.receipts]:
+            if rec.get("source_ref") not in booked:
+                continue
+            doc_num = doc_number(rec)
+            doc = dict(source_ref=rec.get("source_ref", ""), document_number=doc_num,
+                       document_type=rec.get("document_type"), vendor_name=rec.get("vendor_name"))
+            if is_foreign(rec):
+                cur = rec["currency"].upper()
+                self._add_exception(
+                    type="foreign_currency",
+                    reason=f"{doc_num} is in {cur}, not RM: it is left out of the RM totals and the AutoCount export. "
+                           f"A purchase from a foreign supplier also needs a self-billed e-invoice issued by us.",
+                    severity="critical",
+                    details={"currency": cur, "grand_total": doc_total(rec)},
+                    suggested_action=f"Book {doc_num} at the {cur} exchange rate on the payment date and issue a self-billed e-invoice for it.",
+                    **doc
+                )
+            elif rec.get("document_type") == "invoice" and not rec.get("einvoice_uuid"):
+                # Severity info: the buyer can't tell whether the supplier is below the RM 3m e-invoice threshold
+                self._add_exception(
+                    type="no_einvoice_uuid",
+                    reason=f"{doc_num} shows no LHDN e-invoice UUID. If the supplier is required to e-invoice, "
+                           f"the validated e-invoice is the evidence for claiming this expense.",
+                    severity="info",
+                    suggested_action=f"Ask {rec.get('vendor_name') or 'the supplier'} for the LHDN-validated e-invoice for {doc_num}, unless they are exempt.",
+                    **doc
+                )
+
     # ── Step 12 & 13: Build Summary ──
     def build_outputs(self) -> tuple:
-        # Ledger summary — duplicate rows stay visible in the ledger but are not counted twice
-        counted = [r for r in self.ledger_rows if "duplicate" not in r["flags"]]
+        # Ledger summary — duplicate rows stay visible in the ledger but are not counted twice;
+        # foreign-currency rows stay out of the RM totals until they are converted
+        counted = [r for r in self.ledger_rows if not {"duplicate", "foreign_currency"} & set(r["flags"])]
         total_in = sum(r["amount"] for r in counted if r["direction"] == "in")
         total_out = sum(r["amount"] for r in counted if r["direction"] == "out")
         total_tax = sum(r.get("tax_amount", 0) or 0 for r in counted)
@@ -705,6 +740,7 @@ class FinancialEngine:
         self.step6_duplicates()
         self.step7_order_invoice_match()
         self.step8_reconciliation()
+        self.step9_einvoice()
         self.step10_confidence()
         self.step11_traceability()
         return self.build_outputs()

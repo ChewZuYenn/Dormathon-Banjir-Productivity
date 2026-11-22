@@ -70,8 +70,9 @@
     },
     "currency": {
       "type": "string",
-      "enum": ["MYR", "RM"],
-      "default": "MYR"
+      "pattern": "^[A-Z]{3}$|^RM$",
+      "default": "MYR",
+      "description": "ISO currency code as printed (MYR, USD, SGD...). RM is read as MYR."
     },
     "source_ref": {
       "type": "string",

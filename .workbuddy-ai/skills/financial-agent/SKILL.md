@@ -112,16 +112,16 @@ Then, when `subtotal`, `total_tax`, and `grand_total` are all non-null:
 
 ### Step 5: SST Rate Validation
 
-**Document level** — when no line carries tax (the document prints one SST figure): compute `effective_rate = total_tax / subtotal × 100` and raise one `tax_rate_anomaly` (severity `warning`) per document if the printed `tax_rate` is not 0, 6 or 8, if `effective_rate` differs from the printed `tax_rate` by more than 0.5, or — no printed rate — if `effective_rate` is not within ±0.5 of 0, 6 or 8.
+**Document level** — when no line carries tax (the document prints one SST figure): compute `effective_rate = total_tax / subtotal × 100` and raise one `tax_rate_anomaly` (severity `warning`) per document if the printed `tax_rate` is not 0, 5, 6, 8 or 10, if `effective_rate` differs from the printed `tax_rate` by more than 0.5, or — no printed rate — if `effective_rate` is not within ±0.5 of 0, 5, 6, 8 or 10.
 
 **Line level** — for each line item that has `tax_amount > 0` and `tax_rate` is not null:
 
 1. Compute `effective_rate = tax_amount / (quantity × unit_price) × 100`
-2. Valid rates: 0, 6, 8 (Malaysian SST)
+2. Valid rates: 0, 5, 6, 8, 10 (Malaysian SST: sales tax 5/10, service tax 6/8)
 3. If `effective_rate` is not within ±0.5 of 0, 6, or 8:
    - `type`: `tax_rate_anomaly`
    - `severity`: `warning`
-   - `reason`: `"SST rate on line '{description}' is {effective_rate}%, which is not a standard Malaysian rate (0%, 6%, 8%)"`
+   - `reason`: `"SST rate on line '{description}' is {effective_rate}%, which is not a standard Malaysian rate (0%, 5%, 6%, 8%, 10%)"`
    - `suggested_action`: `"Check the SST calculation on line '{description}' in {document_number}."`
 
 4. If `tax_rate` is null but `tax_amount > 0`:
@@ -271,4 +271,4 @@ python agents/financial/engine.py <records.json>
 It writes `ledger.json` (Reconciled Ledger) and `exceptions.json` (Exception List) next to the input file. `agents/orchestrator.py` runs it in a temporary folder so repo files are never overwritten. Schemas are in `references/` (`ledger_schema.json`, `exception_schema.json`).
 
 ## Test-data note
-Every generated test document prints "SST 10%". That is an artifact of the data-generation template, not of the documents' issuers or the agents, so `engine.py` accepts 10% (`TEMPLATE_SST_RATES`) on this data set while still flagging tax amounts that don't match the printed rate. Remove it before running on real documents.
+Every generated test document prints "SST 10%", the standard sales tax rate on goods, so no rate warning is raised for it. Tax amounts that don't match the printed rate are still flagged (PO-2026-A05).

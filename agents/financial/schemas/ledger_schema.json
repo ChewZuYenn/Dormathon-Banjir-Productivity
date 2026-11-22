@@ -86,6 +86,14 @@
             "type": "string",
             "description": "Vendor/supplier name"
           },
+          "vendor_tin": {
+            "type": ["string", "null"],
+            "description": "Supplier's LHDN TIN from the source document, if printed"
+          },
+          "einvoice_uuid": {
+            "type": ["string", "null"],
+            "description": "LHDN MyInvois e-invoice UUID from the source document, if printed"
+          },
           "confidence": {
             "type": "number",
             "minimum": 0,

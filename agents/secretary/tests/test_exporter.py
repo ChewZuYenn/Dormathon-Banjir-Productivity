@@ -87,39 +87,6 @@ class TestCSVExport:
         assert "EMAIL-" in content
 
 
-class TestJournalExport:
-    """Tests for journal entry export."""
-
-    def test_journal_creates_file(self, exporter, pipeline_result, tmp_path):
-        """Should create a journal CSV file."""
-        path = exporter.export_journal(pipeline_result, tmp_path / "journal.csv")
-        assert Path(path).exists()
-
-    def test_journal_has_header(self, exporter, pipeline_result, tmp_path):
-        """Journal should have accounting headers."""
-        path = exporter.export_journal(pipeline_result, tmp_path / "journal.csv")
-        with open(path, encoding="utf-8") as f:
-            reader = csv.reader(f)
-            header = next(reader)
-        assert "Date" in header
-        assert "Account Code" in header
-        assert "Debit (MYR)" in header
-        assert "Credit (MYR)" in header
-
-    def test_journal_has_cash_entries(self, exporter, pipeline_result, tmp_path):
-        """Journal should have cash in/out entries."""
-        path = exporter.export_journal(pipeline_result, tmp_path / "journal.csv")
-        content = Path(path).read_text(encoding="utf-8")
-        assert "Cash" in content
-        assert "Revenue" in content
-
-    def test_journal_has_category_entries(self, exporter, pipeline_result, tmp_path):
-        """Journal should have category expense entries."""
-        path = exporter.export_journal(pipeline_result, tmp_path / "journal.csv")
-        content = Path(path).read_text(encoding="utf-8")
-        assert "Expense" in content
-
-
 class TestJSONExport:
     """Tests for JSON export."""
 
@@ -196,7 +163,6 @@ class TestExportAll:
         assert "csv" in paths
         assert "json" in paths
         assert "markdown" in paths
-        assert "journal" in paths
         for fmt, path in paths.items():
             assert Path(path).exists(), f"{fmt} file not created"
 
@@ -206,7 +172,6 @@ class TestExportAll:
         assert "my_report.csv" in paths["csv"]
         assert "my_report.json" in paths["json"]
         assert "my_report.md" in paths["markdown"]
-        assert "my_report_journal.csv" in paths["journal"]
 
 
 class TestExporterEdgeCases:
