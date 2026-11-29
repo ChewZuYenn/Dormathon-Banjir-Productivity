@@ -1,186 +1,153 @@
 # Dormathon Banjir Productivity
 
-Three AI agents on WorkBuddy that take a single prompt and close a micro-business's month end to end.
+AI month-end close for Malaysian SMEs. Drop in a month of supplier invoices, receipts and purchase orders, type
+"Close out September", and get back a checked ledger, a list of problems with a reason for each, follow-up tasks,
+draft chase emails to suppliers, and a CSV ready to import into **AutoCount**.
 
-> **AI Summary** (auto-generated, 2026-10-10)
->
-> **What it does:** A user types "Close out September." Three AI agents work in sequence — Secretary plans, Logistics extracts ~36 documents (invoices, receipts, orders), Financial validates arithmetic/SST/duplicates and builds a reconciled ledger, then Secretary turns exceptions into tasks, chase emails, and a final report.
->
-> **Status:** End-to-end pipeline working. CLI (`run_pipeline.py`) and web app (`app.py` + 3D office) both functional. 36 test documents → 63 ledger rows, 77 exceptions (8 critical) → 20 tasks + 3 patterns across the document set (20 invoices with no payment terms, 17 with no matching PO on file, 20 with no LHDN e-invoice UUID), 2 draft chase emails. Secretary plan and report written by Gemini Flash Lite; Gmail integration for email attachments.
->
-> **Numbers:** a **payables close**: all 36 documents are purchases, so RM 0 in / RM 13,171.40 out (incl. SST) / net −RM 13,171.40. **RM 1,315.00 at risk**: duplicate INV-2026-020 (RM 1,111.00) plus totals that don't add up on PO-2026-A05 (RM 189.00) and INV-2026-016 (RM 15.00). 18 exception types defined across 10 validation steps.
->
-> **Built by:** 4 contributors in ~6 hours (Oct 10, 2026). Python 3.13, Flask, Three.js, Godot 4, Blender.
+It does not replace accounting software. AutoCount (or similar) keeps the books, posts the double entries, files SST
+and issues e-invoices; this project does the slow part before that: reading the paperwork, catching mistakes, and
+chasing suppliers.
 
-## The Demo
+## What it does
 
-**Prompt:** "Close out September."
+Three agents run in sequence:
 
-Then, with no further input:
-1. **Secretary** reads the goal, writes the plan on screen, dispatches.
-2. **Logistics** collects and organises ~40 documents — invoices, receipts, orders.
-3. **Financial** builds the ledger, reconciles, raises exceptions.
-4. **Secretary** turns exceptions into tasks and reports to the front end.
+1. **Secretary** reads the goal and writes a plan.
+2. **Logistics** reads every document (scans, photos, PDFs, Gmail attachments) into a structured record. It records
+   what is printed and flags what is unclear; it **never computes a total**.
+3. **Financial** builds the ledger and runs the checks: arithmetic, SST rates, duplicates, invoice vs. PO
+   (quantity and price), payment matching, overdue invoices, confidence, traceability, e-invoice.
+4. **Secretary** turns the exceptions into tasks and chase emails and writes the report.
 
-**Output:** a reconciled ledger, an exception list with a reason per item, and two drafted chase emails awaiting approval. Every number traces back to a source document.
+Every figure in the ledger and the report traces back to a line on a source document.
 
-## Hard Boundary
+On the 36 test documents: 63 ledger rows, 77 exceptions (8 critical), 20 tasks, 3 patterns across the document set,
+2 chase emails, and **RM 1,315.00 at risk** (a duplicate invoice plus two totals that don't add up).
 
-Logistics owns documents, Financial owns numbers. Logistics hands over structured records and **never computes a total**.
+## Malaysian compliance
 
-## Team
+| Area | Covered | Not yet |
+|------|---------|---------|
+| **SST** | Rates checked against 0% / sales tax 5%, 10% / service tax 6%, 8%; tax amount vs. printed rate; SST registration number format | Telling goods from services per line, so 10% on a service still passes |
+| **E-invoice (LHDN MyInvois)** | Supplier TIN, SSM number and e-invoice UUID extracted; invoices without a UUID flagged (info); foreign-currency purchases flagged as needing a self-billed e-invoice | Verifying UUIDs against the MyInvois API (needs each customer's API credentials) |
+| **AutoCount** | AP invoice import CSV: tax code per SST rate, supplier TIN and UUID columns, duplicates and foreign-currency documents left out | Tested on a real AutoCount company; tax code map is placeholders; `CreditorCode` is blank |
+| **Records and PDPA** | Every row traces to its source document | Retention policy (7 years), transfer impact assessment for sending documents to Gemini, privacy notice, Gmail consent |
 
-| Role | Owner | Status |
-|------|-------|--------|
-| Logistics Agent | @Colt Tan | Done — 36 docs, 6 modules, schemas + tests |
-| Financial Agent | @Chew Zu Yenn | Done — engine, 18 exception types, schema-validated |
-| Secretary Agent | @hyang00122022 (TAO) | Done — planner, tasks, emails, report, Gmail crawler |
-| 3D Frontend | @Xuanyu | Done — Blender model, Three.js web, Godot + bridge |
-| Backend / Integration | @Colt Tan | Done — orchestrator, Flask API, `run_pipeline.py` |
+Bookkeeping, financial statements (MPERS), SST-02 returns and issuing e-invoices are left to AutoCount.
 
-## TODO
-
-### Done
-- [x] Logistics agent: 36 documents extracted, structured records, schemas
-- [x] Financial agent: `engine.py`, 10 validation steps, 18 exception types, ledger + exception schemas
-- [x] Secretary agent: plan, tasks, chase emails, final report, Gmail crawler
-- [x] Full pipeline CLI (`run_pipeline.py`) — Logistics → Financial → Secretary
-- [x] Flask API server (`app.py`) — `POST /api/run` with LLM fallback
-- [x] 3D office web frontend (Three.js + WebGL)
-- [x] 3D office Godot frontend + Python bridge
-- [x] Blender 3D models and renders
-- [x] Data contract audit: 0 schema errors across all 5 schemas + 36 records
-- [x] Test documents: 44 files (invoices, receipts, orders, bad docs)
-
-### Before 04:00 Sun (feature freeze)
-- [ ] **Fix chase emails** — Python fallback returns 0 emails; demo promises 2 drafted chase emails
-- [ ] **Web UI: results panel** — currently shows counts only; need ledger/exception/task views (placeholders in `frontend/components/`)
-- [ ] **Commit missing SKILL.md** — Financial and Logistics WorkBuddy skills not committed (causes 2 test failures)
-- [ ] **Per-agent progress on web** — `/api/run` is synchronous; port the bridge's job + polling pattern to `app.py`
-- [ ] **Slides** — `slides/` is empty; need pitch deck (PDF, 3-min rehearsal)
-
-### After freeze / polish
-- [ ] **Demo video** — record backup demo video (01:00 Sun gate)
-- [ ] **Clean tracked `__pycache__`** — 9 `.pyc` files tracked despite `.gitignore`
-- [ ] **Fix `.gitignore`** — root ignores `*.html` (blocks new HTML files; existing `index.html` is tracked)
-- [ ] **Hard-coded `TODAY`** in `engine.py` (2026-10-10); period is a label only, records not filtered by month
-- [ ] **Gmail on real inbox** — tested with simulated attachments only; PDFs sent to Gemini unverified
-- [ ] **Approval endpoints** — `/api/tasks/<id>/approve`, `/api/emails/<id>/approve|reject` are placeholders
-- [ ] **LLM probe delay** — ~12s per run, partly from probing `localhost:11434` that isn't there
-
-## Timeline (Oct 10-12, 2026)
-
-| Gate | Target | Status |
-|------|--------|--------|
-| 15:00 Sat | Workspace set up, first 15 test documents ready | Done (36 docs) |
-| 18:00 Sat | 1 document in -> 1 ledger row out | Done |
-| 23:00 Sat | All 40 documents run, validation working | Done (36 docs, end-to-end via `/api/run`) |
-| 01:00 Sun | Record backup demo video | Open |
-| 04:00 Sun | Hard stop on new features | Open |
-| 06:00 Sun | Slides done, rehearse to 3 min | Open (`slides/` empty) |
-| 08:00 Sun | Submitted | Open |
-
-## Running It
-
-Install dependencies once:
+## Running it
 
 ```
 pip install -r requirements.txt
 ```
 
-### Full pipeline (command line)
+### Command line
 
 ```
 python run_pipeline.py --goal "Close out September"
 ```
 
-Runs Logistics → Financial → Secretary on the test documents. `python run_pipeline.py --help` lists options.
+Runs Logistics → Financial → Secretary on `test-documents/`. `python run_pipeline.py --help` lists the options.
 
-### Web app (3D office + real agents)
+### Web app
 
 ```
 python app.py
 ```
 
-Then open **http://127.0.0.1:5000** (redirects to `/web-office/`). `app.py` serves both the 3D office page and the API, so they share one origin. Double-clicking `index.html` won't work.
+Open **http://127.0.0.1:5000**. `app.py` serves the page and the API from one origin, so opening `index.html`
+directly won't work.
 
-- Left-drag: rotate · Scroll: zoom · Right-drag or Shift+drag: pan · R or "Reset view": reset view
-- Type a goal in the bottom bar and click "Run". The page calls `POST /api/run/stream`, which runs all three agents and streams
-  each agent's progress (the cards light up one at a time: Secretary plan → Logistics → Financial → Secretary report), then fills:
-  - **Plan** (above the cards): the Secretary's phases, each turning Working → Done as its agent finishes, plus which parts ran on
-    Gemini vs. rules (`sources` in the result).
-  - **AI Summary** (left): RM at risk (duplicate invoice totals + gaps on totals that don't add up; `money_at_risk` in `agents/orchestrator.py`), then exceptions grouped by type, critical first, plus the Secretary's top 3 actions.
-  - **Checklist** (right): one fix item per task; a problem that hits 5+ documents (no due date, PO not on file) is one line
-    (`SYSTEMIC_TYPES` in `agents/orchestrator.py`). The Exceptions tab still lists every exception. Ticks are saved in the browser.
-  - **Results** (below the cards): Report · Exceptions · Tasks · Chase emails · Ledger. "view" opens the source document image (`/api/documents/test-documents/...`).
-  - **Export CSV | AutoCount** (right of the tabs): downloads the ledger as one row per line in AutoCount's AP invoice import layout (`DocNo`, `DocDate`, `SupplierInvoiceNo`, `AccNo`, `Amount`, `TaxCode`, `TaxAmt`, …), duplicate copy excluded so it matches the ledger total. `CreditorCode` is blank and `AccNo` holds our category code: map both to your AutoCount codes in the import wizard. Built in the browser from the run, no server call.
-  The full JSON is in the browser console as `lastRun`.
-- **Gemini locally:** put `LLM_API_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_API_KEY=<your key>` and
-  `LLM_MODEL=gemini-3.1-flash-lite` in a repo-root `.env` (gitignored). Without it the plan and report fall back to rules and
-  `sources` says `python_fallback`. Check with `python agents/orchestrator.py --llm-status`.
-- How the Secretary step works: tasks come from the Python task generator (one per exception, minus the patterns above); Gemini writes the chase emails
-  (one per vendor invoice/receipt with conflicting figures or totals that don't add up; template if no LLM) and the top 3 actions;
-  every figure in the report is overwritten from the Financial ledger, so the report can't disagree with it.
-- **Data note — SST 10%:** every generated test document prints "SST 10%". That's an artifact of the template used to generate the data,
-  not a problem with the agents, so the Financial engine accepts 10% (`TEMPLATE_SST_RATES` in `agents/financial/engine.py`).
-  Tax amounts that don't match the printed rate are still flagged. Remove it before running on real documents.
-- **"Read the 36 scans live with Gemini"** (toggle above the cards, off by default): Logistics reads every scan with Gemini
-  (4 in parallel, ~25 s, ~38 API calls) instead of loading the hand-checked `agents/logistics/output.json`, then checks itself
-  against it (type, vendor, number, dates, references, every printed amount, conflicting-figure flag). Latest live run:
-  337/339 fields matched, same 57 exceptions and 2 chase emails as the hand-checked run. Off by default
-  to save free-tier quota; turn it on to show real extraction.
-- **Rate limit:** both run endpoints allow 6 runs per 10 minutes and 2 live-read runs per hour per IP (env `RATE_LIMIT_RUNS`, `RATE_LIMIT_LIVE_RUNS`), then return 429. In memory, so on Vercel each warm instance counts separately.
-- `POST /api/run` (same body, one JSON response) still works for scripts. Neither endpoint modifies repo files (Financial works in a temp dir).
-- `python run_pipeline.py` runs the same orchestrator from the command line (same tasks, emails and figures as the site).
-- WorkBuddy skills for all three agents are in `.workbuddy-ai/skills/` (secretary-agent, logistics-coordinator, financial-agent).
+- Type a goal in the bottom bar and click **Run**. `POST /api/run/stream` runs the agents and streams each one's
+  progress, then fills:
+  - **Plan**: the Secretary's phases and which parts ran on Gemini vs. rules (`sources`).
+  - **AI Summary**: RM at risk, exceptions grouped by type (critical first), and the top 3 actions.
+  - **Checklist**: one item per task. A problem that hits 5+ documents (no due date, no PO on file, no e-invoice
+    UUID) is one line (`SYSTEMIC_TYPES` in `agents/orchestrator.py`); the Exceptions tab still lists every one.
+  - **Results**: Report · Exceptions · Tasks · Chase emails · Ledger, with a link to each source document.
+  - **Export CSV | AutoCount**: the ledger in AutoCount's AP invoice import layout, built in the browser.
+- **Per-customer setup:** set the customer's AutoCount tax codes in `AUTOCOUNT_TAX_CODES` at the top of
+  `frontend/web-office/app.js` (set them up in AutoCount as non-claimable: SST paid on purchases is a cost). Map
+  `CreditorCode` and `AccNo` (our category code) to the customer's codes in AutoCount's import wizard.
+- **Gemini:** put `LLM_API_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_API_KEY=<your key>`
+  and `LLM_MODEL=gemini-3.1-flash-lite` in a repo-root `.env` (gitignored). Without it the plan and report fall
+  back to rules. Check with `python agents/orchestrator.py --llm-status`.
+- **Live extraction** (toggle above the cards, off by default): Logistics reads every scan with Gemini instead of
+  loading the hand-checked `agents/logistics/output.json`, then checks itself against it field by field. Last run
+  matched 337/339 fields (before the e-invoice fields were added).
+- **Rate limit:** 6 runs per 10 minutes and 2 live-extraction runs per hour per IP (`RATE_LIMIT_RUNS`,
+  `RATE_LIMIT_LIVE_RUNS`), then 429. In memory, so each Vercel instance counts separately.
+- `POST /api/run` returns the same result as one JSON response, for scripts. Neither endpoint modifies repo files.
 
-### Live deployment (Vercel)
+### Deployment (Vercel)
 
-**https://dormathon-banjir-productivity.vercel.app** — same `app.py` (web page + `/api/run`), Gemini via Vercel environment variables `LLM_API_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_VISION_MODEL`, plus `LLM_TIMEOUT=20` (seconds per Gemini call; a slow call falls back to Python instead of running into the function time limit). Optional: `LLM_CONCURRENCY` (parallel scans in live mode, default 4). `.vercelignore` keeps `.env`, Gmail credentials, Blender/Godot assets and tests out of the upload. Gmail is not available there (no persistent Google login on serverless).
+**https://dormathon-banjir-productivity.vercel.app** runs the same `app.py`. Set `LLM_API_URL`, `LLM_API_KEY`,
+`LLM_MODEL`, `LLM_VISION_MODEL` and `LLM_TIMEOUT=20` as Vercel environment variables (`LLM_CONCURRENCY` optional,
+default 4). `.vercelignore` keeps `.env`, Gmail credentials, 3D assets and tests out of the upload. Gmail isn't
+available there.
 
-Redeploy: `npx vercel deploy --prod` (Vercel project `coltonthatgoods-projects/dormathon-banjir-productivity`). After changing an environment variable, redeploy for it to take effect.
+Redeploy with `npx vercel deploy --prod`. Redeploy after changing an environment variable.
 
 ### Gmail (optional)
 
-With a Gmail account connected, each run also pulls invoice/receipt/PO emails, reads their attachments with the LLM, and adds them to the documents on file.
+Each run can also pull invoice, receipt and PO emails and read their attachments.
 
-1. Put a Google OAuth `credentials.json` in `agents/secretary/` (see `agents/secretary/schemas/prompts/gmail_setup_guide.md`) and `pip install -r agents/secretary/requirements.txt`.
-2. Log in once: `cd agents/secretary` then `python -m src.cli --gmail` (opens a browser, saves `token.json`).
-3. Run as usual. The result's `gmail` field (and the Logistics card) shows emails found and documents extracted; Gmail documents have `source_ref` `gmail:<message_id>/<file>`.
+1. Put a Google OAuth `credentials.json` in `agents/secretary/` (see
+   `agents/secretary/schemas/prompts/gmail_setup_guide.md`) and `pip install -r agents/secretary/requirements.txt`.
+2. Log in once: `cd agents/secretary` then `python -m src.cli --gmail` (saves `token.json`).
+3. Run as usual. Gmail documents have `source_ref` `gmail:<message_id>/<file>`.
 
-Needs an LLM (`.env`) to read attachments. Both JSON files are gitignored.
+Needs Gemini (`.env`) to read attachments. Tested with simulated attachments only.
 
-### 3D office in Godot (with real agents)
+### 3D office in Godot (optional)
 
-1. Start the bridge: `python frontend/godot-office/bridge/server.py --port 8765`
+1. `python frontend/godot-office/bridge/server.py --port 8765`
 2. In Godot 4.x, import `frontend/godot-office/project.godot` and run it (F5).
 3. Click "Connect bridge", then "Run repo test".
 
-The bridge runs the repo's `agents/` and writes results to `frontend/godot-office/bridge/runs/<job_id>/`.
-Bridge self-test: `python frontend/godot-office/bridge/test_bridge.py`
+### Tests
 
-## Project Structure
+```
+cd agents/financial && python -m pytest -q
+cd agents/logistics && python -m pytest -q
+cd agents/secretary && python -m pytest -q
+python agents/financial/test/test_engine.py
+```
+
+## Roadmap
+
+- [ ] Import the CSV into a real AutoCount company; fix columns, tax codes and `CreditorCode` from what it rejects
+- [ ] Run live extraction on real supplier invoices to check the TIN, SSM number and UUID fields
+- [ ] Sales documents: income rows are all `MISC` today, and cash in is RM 0 on the test set
+- [ ] Period handling: `TODAY` is hard-coded in `agents/financial/engine.py` and records aren't filtered by month
+- [ ] Per-company settings (tax codes, business name) instead of constants
+- [ ] Verify e-invoice UUIDs against the MyInvois API
+- [ ] PDPA: transfer impact assessment for Gemini, privacy notice, data protection officer, breach process
+- [ ] Approval endpoints (`/api/tasks/<id>/approve`, `/api/emails/<id>/approve|reject`) are placeholders
+- [ ] Login and user accounts
+- [ ] `.gitignore` ignores `*.html`, which blocks new HTML files
+
+## Project structure
 
 ```
 .
 ├── agents/
-│   ├── logistics/          # Document extraction agent
-│   ├── financial/          # Ledger, reconciliation, exceptions
-│   ├── secretary/          # Plan, tasks, report, chase emails
-│   └── orchestrator.py     # LLM orchestrator used by app.py
+│   ├── logistics/          # Document extraction (records what is printed, never computes totals)
+│   ├── financial/          # Ledger, checks, exceptions (engine.py)
+│   ├── secretary/          # Plan, tasks, chase emails, report, Gmail
+│   └── orchestrator.py     # Runs the three agents; used by app.py and run_pipeline.py
 ├── frontend/
-│   ├── components/         # Frontend component placeholders
-│   ├── web-office/         # Browser 3D office viewer (three.js)
-│   └── godot-office/       # Godot 3D office + Python bridge to the agents
-├── office-3d/              # Blender source models, renders, build scripts
-├── app.py                  # Flask API server
-├── run_pipeline.py         # Standalone full pipeline
-├── test-documents/         # Test invoices, receipts, orders, bad docs
-├── rules/                  # Shared rules (duplicate, tolerance, categories, escalation)
-├── slides/                 # Pitch slides (PDF for submission)
-└── docs/                   # Architecture and design docs
+│   ├── web-office/         # Web app (three.js office, results, AutoCount export)
+│   └── godot-office/       # Godot office + Python bridge
+├── rules/rules.md          # Shared rules: duplicates, tolerances, SST, categories, escalation
+├── test-documents/         # Test invoices, receipts, orders, bad documents
+├── docs/                   # Architecture
+├── office-3d/              # Blender models and renders
+├── app.py                  # Flask server (page + API)
+└── run_pipeline.py         # Command-line pipeline
 ```
 
-## Out of Scope
+## Credits
 
-Marketing, customer feedback, role dropdown, regulatory forms, login and user accounts.
+Started at the Dormathon hackathon (October 2026) by Colt Tan (Logistics agent, orchestrator, API), Chew Zu Yenn
+(Financial agent), TAO (Secretary agent) and Xuanyu (3D office). Now developed by Colt Tan.
